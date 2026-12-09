@@ -4,6 +4,58 @@
 
 # AzerothCore + Playerbots Module: mod-ollama-bot-buddy
 
+> **This fork** replaces the experimental autonomous control loop with
+> natural-language control of Playerbots. The original code is kept,
+> uncompiled, under `legacy/`. Everything below the "Original README" heading
+> describes that original design, not this fork.
+
+## What this fork does
+
+Type what you want in plain words and the bots it was meant for do it:
+
+| You type (party chat, whisper or /say) | What the bots get |
+|---|---|
+| `ok everyone follow me` | all: `follow` |
+| `brakka grab that one` | Brakka: `pull` |
+| `stop attacking!!` | all: `co +passive`, `nc +passive` |
+| `healer keep me alive` | healer: `focus heal +<you>` |
+| `drink up then buff` | all: `drink`, then `rebuff` |
+| `want to group up?` (whisper to a bot) | that bot: `invite` |
+| `lol that was close` | nothing; it is just chat |
+
+How it works:
+
+1. A real player's whisper to a bot, party/raid line or nearby /say is sent to
+   a local Ollama model together with the list of bots that player may command.
+2. The model picks entries from a fixed catalog (`src/BotBuddyCatalog.cpp`) and
+   says which bots they are for, by name, role or class.
+3. Each choice is validated against the catalog. Anything not in it is dropped.
+4. The resulting Playerbots commands go through `PlayerbotAI::HandleCommand`,
+   the same path a typed command takes, so Playerbots' own permission checks
+   apply and its own AI does the work.
+
+Only bots in your group take orders. A bot outside your group can only be asked
+to group up, say who it is, or look for a group.
+
+HTTP runs on one worker thread; every read or write of a `Player` or `Group`
+happens on the world thread.
+
+### Setup
+
+Clone into `modules/`, rebuild, copy `conf/mod_ollama_bot_buddy.conf.dist` to
+your modules config directory as `mod_ollama_bot_buddy.conf`, and set
+`BotBuddy.Url` and `BotBuddy.Model`. Set `BotBuddy.Feedback = 1` to be shown
+which commands each message turned into. cpp-httplib and nlohmann/json are
+bundled in `deps/`; no system libraries are needed.
+
+Developed against `gemma3:12b-it-qat`. Smaller models may not follow the
+catalog reliably.
+
+---
+
+# Original README
+
+
 > [!CAUTION]
 > NOT FOR GENERAL USE YET -
 > This module is experimental and may not work, break your server or cause significant CPU load on your server due to LLM-driven bot automation. Use with caution.

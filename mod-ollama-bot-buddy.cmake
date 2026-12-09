@@ -1,7 +1,4 @@
-# Ensure the module is correctly registered before linking
+# Bundled header-only dependencies: cpp-httplib and nlohmann/json (both MIT).
 if(TARGET modules)
-    target_link_libraries(modules PRIVATE curl)
-    
-    # Explicitly include nlohmann-json path
-    target_include_directories(modules PRIVATE /usr/local/include /usr/local/include/nlohmann)
+    target_include_directories(modules PRIVATE ${CMAKE_CURRENT_LIST_DIR}/deps)
 endif()

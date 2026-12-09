@@ -1,32 +1,94 @@
 [worldserver]
 
 ########################################
-# mod-ollama-bot-buddy configuration
+# mod-ollama-bot-buddy: natural-language control for Playerbots
 ########################################
+#
+# Type what you want in plain words -- "ok everyone follow me", "tank pull
+# that", "stop attacking", "want to group up?" -- and a language model turns
+# it into Playerbots commands for the bots it was meant for.
+#
+# Listens to: whispers to a bot, party and raid chat, and /say near your group.
+# Only bots in your own group take orders. A bot outside your group can only
+# be asked to group up, say who it is, or queue as looking for group.
 
-# OllamaBotControl.Enable
-#     Description: Enable or disable the Ollama Bot Control module.
-#     Default:     1 (true)
-OllamaBotControl.Enable = 1
+# BotBuddy.Enable
+#     Description: Enable or disable the module.
+#     Default:     1
+BotBuddy.Enable = 1
 
-# OllamaBotControl.Url
-#     Description: The URL used to query the Ollama API for bot command generation.
+# BotBuddy.Url
+#     Description: Ollama /api/generate endpoint (plain http).
 #     Default:     http://localhost:11434/api/generate
-OllamaBotControl.Url = http://localhost:11434/api/generate
+BotBuddy.Url = http://localhost:11434/api/generate
 
-# OllamaBotControl.Model
-#     Description: The model identifier to be used in the Ollama API request.
-#     Default:     llama3.2:1b
-OllamaBotControl.Model = llama3.2:1b
+# BotBuddy.Model
+#     Description: Ollama model used to translate messages into commands.
+#                  It must follow instructions and produce JSON reliably.
+#     Default:     gemma3:12b-it-qat
+BotBuddy.Model = gemma3:12b-it-qat
 
-# OllamaBotControl.Debug
-#     Description: Enable or disable verbose debug logs for Ollama Bot Buddy.
-#     Default:     0 (false)
-#     0 = disabled, 1 = enabled
-OllamaBotControl.Debug = 0
+# BotBuddy.NumCtx
+#     Description: Context window requested from Ollama. The prompt is about
+#                  1300 tokens. Use the same value as any other module sharing
+#                  the model, otherwise Ollama reloads it on every switch.
+#     Default:     4096
+BotBuddy.NumCtx = 4096
 
-# OllamaBotControl.EnableBotBuddyAddon
-#     Description: Enable or disable sending the bot state to the Bot Buddy addon for Ollama Bot.
-#     Default:     0 (false)
-#     0 = disabled, 1 = enabled
-OllamaBotControl.EnableBotBuddyAddon = 0
+# BotBuddy.TimeoutSeconds
+#     Description: How long to wait for the model before giving up.
+#     Default:     20
+BotBuddy.TimeoutSeconds = 20
+
+# BotBuddy.Listen.Whisper / .Party / .Say
+#     Description: Which chat types are translated. Party covers raid chat.
+#                  Say and yell only reach group bots within BotBuddy.SayDistance.
+#     Default:     1 / 1 / 1
+BotBuddy.Listen.Whisper = 1
+BotBuddy.Listen.Party = 1
+BotBuddy.Listen.Say = 1
+
+# BotBuddy.SayDistance
+#     Description: How far (yards) a /say or /yell reaches group bots.
+#     Default:     60
+BotBuddy.SayDistance = 60
+
+# BotBuddy.AllowUngroupedWhisper
+#     Description: Let a whisper to a bot outside your group ask it to group
+#                  up ("want to party up?"). No other command is accepted
+#                  from someone the bot is not grouped with.
+#     Default:     1
+BotBuddy.AllowUngroupedWhisper = 1
+
+# BotBuddy.BlockedCommands
+#     Description: Comma-separated catalog commands the model may not use,
+#                  for example: summon,autogear,maintenance,leave
+#     Default:     (empty)
+BotBuddy.BlockedCommands =
+
+# BotBuddy.MinIntervalMs
+#     Description: Minimum time between translated messages from one player.
+#     Default:     1200
+BotBuddy.MinIntervalMs = 1200
+
+# BotBuddy.MaxQueue
+#     Description: Messages waiting for the model beyond this are dropped.
+#     Default:     8
+BotBuddy.MaxQueue = 8
+
+# BotBuddy.MaxMessageLength
+#     Description: Longer chat lines are ignored.
+#     Default:     200
+BotBuddy.MaxMessageLength = 200
+
+# BotBuddy.Feedback
+#     Description: Show the speaker a system message listing the commands
+#                  that were sent to each bot. Useful while learning what the
+#                  module understands.
+#     Default:     0
+BotBuddy.Feedback = 0
+
+# BotBuddy.Debug
+#     Description: Log every translation to the worldserver log.
+#     Default:     0
+BotBuddy.Debug = 0
