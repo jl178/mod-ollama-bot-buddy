@@ -24,6 +24,11 @@ void BotBuddy_LoadConfig()
     c.maxQueue         = sConfigMgr->GetOption<uint32_t>("BotBuddy.MaxQueue", 8);
     c.maxMessageLength = sConfigMgr->GetOption<uint32_t>("BotBuddy.MaxMessageLength", 200);
     c.timeoutSeconds   = sConfigMgr->GetOption<uint32_t>("BotBuddy.TimeoutSeconds", 20);
+    c.delayMinMs       = sConfigMgr->GetOption<uint32_t>("BotBuddy.Realism.DelayMinMs", 500);
+    c.delayMaxMs       = sConfigMgr->GetOption<uint32_t>("BotBuddy.Realism.DelayMaxMs", 2200);
+    c.strangerBusyChance = sConfigMgr->GetOption<uint32_t>("BotBuddy.Realism.StrangerBusyChance", 25);
+    if (c.delayMaxMs < c.delayMinMs)
+        c.delayMaxMs = c.delayMinMs;
     c.numCtx           = sConfigMgr->GetOption<uint32_t>("BotBuddy.NumCtx", 4096);
     c.url              = sConfigMgr->GetOption<std::string>("BotBuddy.Url", "http://localhost:11434/api/generate");
     c.model            = sConfigMgr->GetOption<std::string>("BotBuddy.Model", "gemma3:12b-it-qat");

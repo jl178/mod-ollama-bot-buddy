@@ -17,7 +17,33 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <ctime>
+#include <deque>
 #include <unordered_map>
+
+#include "Random.h"
+
+// Is this bot "busy" right now -- too occupied to group with a stranger?
+// Already grouped or fighting counts; otherwise a share of bots
+// (BotBuddy.Realism.StrangerBusyChance) are busy in any given 15-minute window,
+// decided by a hash so the answer is stable while a conversation lasts.
+//
+// Exported with C linkage so mod-ollama-chat can ask the same question and
+// have the bot say no in its own words. World thread only.
+extern "C" bool BotBuddy_IsBusy(unsigned long long botGuid)
+{
+    Player* bot = ObjectAccessor::FindConnectedPlayer(ObjectGuid(uint64(botGuid)));
+    if (!bot || !bot->IsInWorld())
+        return false;
+    if (bot->GetGroup() || bot->IsInCombat() || !bot->IsAlive())
+        return true;
+    if (g_BotBuddy.strangerBusyChance == 0)
+        return false;
+
+    const uint32 window = uint32(std::time(nullptr) / 900);
+    const uint32 mixed  = (uint32(botGuid) * 2654435761u) ^ (window * 40503u);
+    return (mixed >> 8) % 100 < g_BotBuddy.strangerBusyChance;
+}
 
 // Natural-language control for Playerbots.
 //
@@ -34,6 +60,45 @@ namespace
     using Clock = std::chrono::steady_clock;
 
     std::unordered_map<uint64_t, Clock::time_point> g_lastRequest;   // world thread only
+
+    // Commands waiting out a human-ish reaction time. World thread only.
+    struct Delayed
+    {
+        Clock::time_point when;
+        uint64_t          botGuid;
+        uint64_t          speakerGuid;
+        uint32            chatType;
+        bool              ungrouped;
+        std::string       command;
+    };
+    std::deque<Delayed> g_delayed;
+
+    // Orders nobody waits on: a late "stop" or "run" gets people killed.
+    bool Urgent(const std::string& command)
+    {
+        static const char* const urgent[] = {
+            "attack", "tank attack", "pull", "flee", "runaway", "stay", "follow", "max dps",
+            "co +passive", "nc +passive", "co -passive", "nc -passive", "release", "pet attack" };
+        for (const char* u : urgent)
+            if (command == u)
+                return true;
+        return command.rfind("rti ", 0) == 0 || command.rfind("cast ", 0) == 0;
+    }
+
+    void Execute(const Delayed& d)
+    {
+        Player* speaker = ObjectAccessor::FindConnectedPlayer(ObjectGuid(d.speakerGuid));
+        Player* bot     = ObjectAccessor::FindConnectedPlayer(ObjectGuid(d.botGuid));
+        if (!speaker || !speaker->IsInWorld() || !bot || !bot->IsInWorld())
+            return;
+        PlayerbotAI* ai = PlayerbotsMgr::instance().GetPlayerbotAI(bot);
+        if (!ai || !ai->IsBotAI())
+            return;
+        // The bot may have left the group in the meantime.
+        if (!d.ungrouped && !(speaker->GetGroup() && bot->GetGroup() == speaker->GetGroup()))
+            return;
+        ai->HandleCommand(d.chatType, d.command, speaker);
+    }
 
     std::string Lower(std::string s)
     {
@@ -295,16 +360,39 @@ namespace
                 if (!request.ungrouped && !(speaker->GetGroup() && bot->GetGroup() == speaker->GetGroup()))
                     continue;
 
+                // A stranger who is busy does not drop everything to join you.
+                if (request.ungrouped && BotBuddy_IsBusy(target->guid))
+                {
+                    if (g_BotBuddy.debug)
+                        LOG_INFO("module.botbuddy", "[Bot Buddy] {} is busy; ignoring request from {}",
+                                 target->name, speaker->GetName());
+                    summary += (summary.empty() ? "" : "; ") + target->name + ": (busy, declined)";
+                    continue;
+                }
+
+                // Each bot reacts after its own short pause; urgent orders do not wait.
+                uint32 delayMs = urand(g_BotBuddy.delayMinMs, g_BotBuddy.delayMaxMs);
                 for (const std::string& command : commands)
                 {
-                    ai->HandleCommand(request.chatType, command, speaker);
+                    Delayed d;
+                    d.when        = Clock::now() + std::chrono::milliseconds(Urgent(command) ? 0 : delayMs);
+                    d.botGuid     = target->guid;
+                    d.speakerGuid = request.speakerGuid;
+                    d.chatType    = request.chatType;
+                    d.ungrouped   = request.ungrouped;
+                    d.command     = command;
+                    g_delayed.push_back(std::move(d));
+                    delayMs += 200;
                     ++executed;
                     summary += (summary.empty() ? "" : "; ") + target->name + ": " + command;
                 }
             }
         }
 
-        if (executed && g_BotBuddy.feedback)
+        if (g_BotBuddy.debug && executed)
+            LOG_INFO("module.botbuddy", "[Bot Buddy] queued {} command(s): {}", executed, summary);
+
+        if (!summary.empty() && g_BotBuddy.feedback)
             ChatHandler(speaker->GetSession()).SendSysMessage("Bot Buddy -> " + summary);
     }
 }
@@ -365,6 +453,19 @@ public:
     {
         for (const BotBuddyCompletion& done : BotBuddyDispatch_Drain())
             Deliver(done);
+
+        // Run whatever has waited long enough, keeping each bot's order.
+        const Clock::time_point now = Clock::now();
+        for (auto it = g_delayed.begin(); it != g_delayed.end(); )
+        {
+            if (it->when > now)
+            {
+                ++it;
+                continue;
+            }
+            Execute(*it);
+            it = g_delayed.erase(it);
+        }
     }
 };
 

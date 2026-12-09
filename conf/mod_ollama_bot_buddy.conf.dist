@@ -81,6 +81,23 @@ BotBuddy.MaxQueue = 8
 #     Default:     200
 BotBuddy.MaxMessageLength = 200
 
+# BotBuddy.Realism.DelayMinMs / DelayMaxMs
+#     Description: Bots take a moment before acting on an order, each one a
+#                  little different, like people reading chat. Urgent combat
+#                  orders (attack, pull, stay, follow, flee, stop fighting)
+#                  are never delayed. Set both to 0 for instant obedience.
+#     Default:     500 / 2200
+BotBuddy.Realism.DelayMinMs = 500
+BotBuddy.Realism.DelayMaxMs = 2200
+
+# BotBuddy.Realism.StrangerBusyChance
+#     Description: Percent of bots outside your group that are "busy" at any
+#                  moment and will not group up when asked. A bot that is
+#                  fighting, dead or already grouped is always busy. Bots in
+#                  your own group always obey. 0 disables.
+#     Default:     25
+BotBuddy.Realism.StrangerBusyChance = 25
+
 # BotBuddy.Feedback
 #     Description: Show the speaker a system message listing the commands
 #                  that were sent to each bot. Useful while learning what the

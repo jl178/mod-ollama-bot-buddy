@@ -21,6 +21,9 @@ struct BotBuddyConfig
     uint32_t    maxMessageLength  = 200;
     uint32_t    timeoutSeconds    = 20;
     uint32_t    numCtx            = 4096;
+    uint32_t    delayMinMs        = 500;     // bots take a moment before obeying...
+    uint32_t    delayMaxMs        = 2200;    // ...except for urgent combat orders
+    uint32_t    strangerBusyChance = 25;     // percent of ungrouped bots that are "busy" at any time
     std::string url               = "http://localhost:11434/api/generate";
     std::string model             = "gemma3:12b-it-qat";
     std::vector<std::string> blockedCommands;   // catalog entries to hide, lower case
